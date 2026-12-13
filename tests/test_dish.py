@@ -38,9 +38,7 @@ def assemble(dish):
 def test_tiled_life_bodies_equal_one_big_life():
     dish = Dish(load_preset("life"), seed=3)
     grid = assemble(dish)
-    assert grid.sum() > 0
-    dish.step()  # the first tick publishes edge cells to the signal field
-    grid = assemble(dish)
+    assert grid[7:9].sum() > 0  # live cells on a boundary between bodies
     for _ in range(40):
         dish.step()
         grid = life_step(grid)
@@ -66,6 +64,9 @@ def intervene(dish):
     dish.spawn("mlp", {"size": [2, 2]}, 0, 0)
     with pytest.raises(ValueError):
         dish.spawn("mlp", {}, 0, 0)  # overlaps; still consumes randomness
+    for bad in ({"rule": "B9/S23"}, {"table": [[0, 5]]}, {"size": "big"}, {"init": [[1, 2], [3]]}):
+        with pytest.raises(ValueError):
+            dish.spawn("ca", bad, 20, 20)
     dish.step(7)
     dish.kill(next(iter(dish.bodies)))
     dish.perturb("signal", 30, 30, 4, 4, 0.5, "add")
@@ -130,7 +131,11 @@ def test_bad_input_is_rejected():
                 lambda: dish.spawn("ca", {"rule": "23/3"}), lambda: dish.perturb("nope", 0, 0),
                 lambda: dish.perturb("signal", 0, 0, mode="mul"), lambda: dish.kill(99),
                 lambda: Dish({"fields": {"resource": {"diffusion": 0.9}}}),
-                lambda: Dish({"physics": {"gravity": 1}})]:
+                lambda: Dish({"physics": {"gravity": 1}}),
+                lambda: Dish({"physics": {"max_uptake": 1.5}}),
+                lambda: Dish({"physics": {"base_cost": -1}}),
+                lambda: dish.perturb("signal", 0, 0, value=float("nan")),
+                lambda: dish.spawn("mlp", {"weights": {"w_in": 3}})]:
         with pytest.raises(ValueError):
             bad()
 
@@ -169,3 +174,13 @@ def test_manager_runs_forks_and_snapshots(tmp_path):
         m.create(preset="thing0", dish_id=d)
     m.delete(d)
     assert d not in m.entries
+
+
+def test_autorun_keeps_the_requested_rate(tmp_path):
+    import time
+    m = Manager(tmp_path)
+    d = m.create(config={"size": [8, 8]})
+    m.autorun(d, 30)
+    time.sleep(2.0)
+    tick = m.pause(d)["tick"]
+    assert 50 <= tick <= 64

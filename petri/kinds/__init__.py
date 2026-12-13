@@ -21,6 +21,9 @@ it with ``@register``:
         ``(h + 2*halo, w + 2*halo)`` centred on the footprint.
     describe(genome, state) -> dict
         Small JSON summary for inspection.
+    announce(genome, state) -> dict            (optional)
+        Emissions applied once when the body is placed, so neighbours can
+        sense it on its first tick. Same form as ``Action.emit``.
 
 Kinds never touch the dish, the energy accounting or other bodies: they see a
 patch and return an Action, and the dish applies the same physics to all.

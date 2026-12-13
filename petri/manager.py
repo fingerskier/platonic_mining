@@ -130,19 +130,22 @@ class Manager:
 
     @staticmethod
     def _loop(e: Entry, stop: threading.Event) -> None:
-        period = max(0.05, 1.0 / e.tps)
-        batch = max(1, round(e.tps * period))
+        origin, done = time.monotonic(), 0
         while not stop.is_set():
-            start = time.monotonic()
+            began = time.monotonic()
+            due = int((began - origin) * e.tps) - done
             with e.lock:
-                for _ in range(batch):
-                    if stop.is_set():
-                        break
+                while due > 0 and not stop.is_set():
                     if e.until is not None and e.dish.tick >= e.until:
                         stop.set()
                         break
                     e.dish._step()
-            stop.wait(max(0.0, period - (time.monotonic() - start)))
+                    done, due = done + 1, due - 1
+                    if time.monotonic() - began > 0.05:
+                        break  # let observers in
+            if due > 0:  # cannot keep up: run flat out without owing a backlog
+                origin, done = time.monotonic(), 0
+            stop.wait(min(0.05, 1.0 / e.tps))
 
     def pause(self, dish_id: str) -> dict:
         e = self.get(dish_id)

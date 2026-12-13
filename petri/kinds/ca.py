@@ -11,7 +11,7 @@ from . import Action, register
 
 def life_table(rule: str) -> list[list[int]]:
     """Parse a two-state rule such as ``B3/S23`` into a lookup table."""
-    m = re.fullmatch(r"B(\d*)/S(\d*)", rule.strip(), flags=re.I)
+    m = re.fullmatch(r"B([0-8]*)/S([0-8]*)", rule.strip(), flags=re.I)
     if not m:
         raise ValueError(f"rule must look like 'B3/S23', got {rule!r}")
     table = [[0] * 9, [0] * 9]
@@ -112,6 +112,9 @@ class CA:
             uptake=live,
             activity=float(live.sum()),
         )
+
+    def announce(self, genome: dict, state: dict) -> dict:
+        return {genome["io_field"]: (state["cells"] > 0).astype(float)}
 
     def describe(self, genome: dict, state: dict) -> dict:
         cells = state["cells"]

@@ -77,6 +77,13 @@ class Dish:
         if unknown:
             raise ValueError(f"unknown physics settings: {sorted(unknown)}")
 
+        if not 0 <= self.physics["max_uptake"] <= 1:
+            raise ValueError("max_uptake must be within 0..1")
+        if min(self.physics["base_cost"], self.physics["activity_cost"]) < 0:
+            raise ValueError("costs must not be negative")
+        if not 0 < self.physics["start_energy"] <= self.physics["max_energy"]:
+            raise ValueError("need 0 < start_energy <= max_energy")
+
         self.field_specs: dict[str, dict] = {}
         self.fields: dict[str, np.ndarray] = {}
         for name, spec in config.get("fields", DEFAULT_FIELDS).items():
@@ -88,6 +95,8 @@ class Dish:
                 raise ValueError(f"field {name!r}: diffusion must be within 0..0.25")
             if not 0 <= spec["decay"] <= 1:
                 raise ValueError(f"field {name!r}: decay must be within 0..1")
+            if spec["inflow"] < 0 or (spec["max"] is not None and spec["max"] <= 0):
+                raise ValueError(f"field {name!r}: inflow must be >= 0 and max > 0")
             init = spec["init"]
             if isinstance(init, dict):
                 lo, hi = init["random"]
@@ -124,6 +133,15 @@ class Dish:
     def _log(self, type_: str, external: bool, **data) -> None:
         self.events.append({"tick": self.tick, "type": type_, "external": external, **data})
 
+    def _emit(self, emit: dict, idx) -> None:
+        """Add a body's emissions to the substrate under its footprint."""
+        for name, delta in emit.items():
+            if name == self.physics["energy_field"] or name not in self.fields:
+                continue  # bodies cannot mint energy or invent fields
+            arr = self.fields[name]
+            arr[idx] = arr[idx] + np.nan_to_num(np.asarray(delta, dtype=float))
+            self.fields[name] = self._clip(name, arr)
+
     def _field(self, name: str) -> np.ndarray:
         if name not in self.fields:
             raise ValueError(f"unknown field {name!r}; known: {sorted(self.fields)}")
@@ -138,9 +156,15 @@ class Dish:
         x, y = int(x), int(y)
         if external:
             self._log("spawn", True, kind=kind, genome=copy.deepcopy(genome), x=x, y=y)
-        k = get_kind(kind)
-        resolved = k.resolve(genome, self.rng)
-        return self._place(kind, resolved, x, y)
+        return self._place(kind, self._resolve(kind, genome), x, y)
+
+    def _resolve(self, kind: str, genome: dict) -> dict:
+        try:
+            return get_kind(kind).resolve(genome, self.rng)
+        except ValueError:
+            raise
+        except Exception as exc:  # malformed genomes must fail the same way on replay
+            raise ValueError(f"invalid {kind} genome: {exc!r}") from exc
 
     def _place(self, kind: str, resolved: dict, x: int, y: int) -> int:
         k = get_kind(kind)
@@ -159,24 +183,25 @@ class Dish:
         self.bodies[body.id] = body
         self.occ[idx] = body.id
         self.births += 1
+        if hasattr(k, "announce"):
+            self._emit(k.announce(resolved, body.state), idx)
         self._log("born", False, body=body.id, kind=kind, x=body.x, y=body.y, size=[h, w])
         return body.id
 
     def _bootstrap(self, entry: dict) -> None:
         kind, genome = entry["kind"], entry.get("genome", {})
-        k = get_kind(kind)
         if "grid" in entry:
             grid = entry["grid"]
             ox, oy = grid.get("origin", [0, 0])
             gap = int(grid.get("gap", 0))
             for r in range(int(grid["rows"])):
                 for c in range(int(grid["cols"])):
-                    resolved = k.resolve(genome, self.rng)
+                    resolved = self._resolve(kind, genome)
                     h, w = resolved["size"]
                     self._place(kind, resolved, ox + c * (w + gap), oy + r * (h + gap))
         elif "count" in entry:
             for _ in range(int(entry["count"])):
-                resolved = k.resolve(genome, self.rng)
+                resolved = self._resolve(kind, genome)
                 h, w = resolved["size"]
                 for _ in range(200):
                     x = int(self.rng.integers(self.W))
@@ -187,7 +212,7 @@ class Dish:
                 else:
                     self._log("spawn_failed", False, kind=kind, reason="no free space")
         else:
-            self._place(kind, k.resolve(genome, self.rng), entry.get("x", 0), entry.get("y", 0))
+            self._place(kind, self._resolve(kind, genome), entry.get("x", 0), entry.get("y", 0))
 
     def perturb(self, field: str, x: int, y: int, w: int = 1, h: int = 1,
                 value: float = 1.0, mode: str = "set") -> None:
@@ -198,6 +223,8 @@ class Dish:
         x, y, w, h = int(x), int(y), int(w), int(h)
         if not (1 <= w <= self.W and 1 <= h <= self.H):
             raise ValueError("rectangle must fit in the dish")
+        if not np.isfinite(value):
+            raise ValueError("value must be finite")
         self._log("perturb", True, field=field, x=x, y=y, w=w, h=h,
                   value=float(value), mode=mode)
         idx = self._index(x, y, h, w)
@@ -245,18 +272,12 @@ class Dish:
 
         food = self.fields[ph["energy_field"]]
         dead = []
-        emitted: set[str] = set()
         for body, act in actions:
             idx = self._index(body.x, body.y, body.h, body.w)
             share = np.clip(np.nan_to_num(np.asarray(act.uptake, dtype=float)), 0.0, 1.0)
             taken = share * ph["max_uptake"] * food[idx]
             food[idx] -= taken
-            for name, delta in act.emit.items():
-                if name == ph["energy_field"] or name not in self.fields:
-                    continue  # bodies cannot mint energy or invent fields
-                arr = self.fields[name]
-                arr[idx] = arr[idx] + np.nan_to_num(np.asarray(delta, dtype=float))
-                emitted.add(name)
+            self._emit(act.emit, idx)
             body.state = act.state
             body.activity = max(0.0, float(np.nan_to_num(act.activity)))
             body.energy = min(
@@ -266,8 +287,6 @@ class Dish:
             )
             if body.energy <= 0:
                 dead.append(body.id)
-        for name in emitted:
-            self.fields[name] = self._clip(name, self.fields[name])
 
         self.tick += 1
         for body_id in dead:
