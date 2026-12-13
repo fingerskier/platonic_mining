@@ -1,5 +1,9 @@
 # platonic_mining
 
+> Can we systematically discover useful structures, patterns, algorithms and forms that exist in an abstract space of possibilities
+
+> Can we feedback or input into the platonic space?
+
 ## Generating Possibilities
 - Evolutionary algorithms
 - Genetic programming
@@ -48,4 +52,7 @@
 * Derived algorithms
 * Communication protocols and messaging
 * Typing and parameterization
+
+## Feedback
+* automatic acts that yield further development of structures or forms
 
