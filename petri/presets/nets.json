@@ -1,0 +1,11 @@
+{
+  "about": "Twenty small recurrent neural nets with random weights, scattered over a patchy resource field and talking through a diffusing signal.",
+  "size": [32, 32],
+  "fields": {
+    "resource": {"init": {"random": [0.0, 2.0]}, "diffusion": 0.05, "inflow": 0.002, "max": 5.0},
+    "signal": {"diffusion": 0.2, "decay": 0.2, "max": 1.0}
+  },
+  "spawn": [
+    {"kind": "mlp", "genome": {"size": [3, 3], "hidden": 8}, "count": 20}
+  ]
+}

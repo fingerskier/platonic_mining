@@ -56,3 +56,6 @@
 ## Feedback
 * automatic acts that yield further development of structures or forms
 
+## Petri dish
+`petri/` is a standalone environment for running automata on a shared substrate,
+with an MCP server so a model can monitor it and intervene. See [petri/README.md](petri/README.md).

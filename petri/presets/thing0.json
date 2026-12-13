@@ -1,0 +1,12 @@
+{
+  "about": "Thing 0: a 6 x 6 grid of 8 x 8 cellular automata, each with its own random rule, coupled only through their edge cells.",
+  "size": [48, 48],
+  "physics": {"base_cost": 0.2, "activity_cost": 0.02},
+  "fields": {
+    "resource": {"init": 1.0, "diffusion": 0.1, "inflow": 0.01, "max": 5.0},
+    "signal": {"decay": 1.0, "max": 1.0}
+  },
+  "spawn": [
+    {"kind": "ca", "genome": {"size": [8, 8], "rule": "random"}, "grid": {"rows": 6, "cols": 6}}
+  ]
+}

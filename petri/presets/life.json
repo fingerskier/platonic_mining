@@ -1,0 +1,12 @@
+{
+  "about": "Control for Thing 0: the same grid of automata, all running B3/S23 with no running costs. Behaves exactly as one 48 x 48 Game of Life.",
+  "size": [48, 48],
+  "physics": {"base_cost": 0.0, "activity_cost": 0.0},
+  "fields": {
+    "resource": {"init": 1.0},
+    "signal": {"decay": 1.0, "max": 1.0}
+  },
+  "spawn": [
+    {"kind": "ca", "genome": {"size": [8, 8], "rule": "B3/S23"}, "grid": {"rows": 6, "cols": 6}}
+  ]
+}

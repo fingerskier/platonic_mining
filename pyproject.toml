@@ -1,0 +1,24 @@
+[project]
+name = "petri"
+version = "0.1.0"
+description = "A virtual petri dish for automata, observable and perturbable over MCP"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = ["numpy>=1.26", "mcp>=2"]
+
+[project.scripts]
+petri = "petri.cli:main"
+petri-mcp = "petri.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["petri"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

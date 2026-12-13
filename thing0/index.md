@@ -11,3 +11,7 @@
     * broadcast (all other cells)
     * directed (one cell, automata have spatial relativity)
    
+
+## Implementation
+The `thing0` preset of the [petri dish](../petri/README.md) implements the edge-cell I/O variant:
+`uv run petri run thing0`. Broadcast and directed messaging are not built.

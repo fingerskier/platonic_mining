@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "petri": {
+      "command": "uv",
+      "args": ["run", "petri-mcp"]
+    }
+  }
+}
