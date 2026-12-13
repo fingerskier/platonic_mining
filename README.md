@@ -56,3 +56,12 @@
 ## Feedback
 * automatic acts that yield further development of structures or forms
 
+## Prior Art
+- Lenia and Flow-Lenia
+- ASAL (foundation-model embeddings as the interestingness measure)
+- Novelty search and MAP-Elites (quality-diversity)
+- IMGEP-style exploration of self-organising systems
+- POET
+- Wolfram's rule-space enumeration
+- FunSearch and AlphaEvolve
+- Tierra and Avida
